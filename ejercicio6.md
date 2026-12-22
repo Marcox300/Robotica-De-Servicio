@@ -16,9 +16,9 @@ El objetivo de este trabajo es controlar un coche de Fórmula 1 simulado, equipa
 
 Se estudian **tres experimentos/datasets**:
 
-1. **Dataset proporcionado:** conjunto facilitado para el ejercicio, con **50.001 imágenes**.
-2. **Dataset propio base:** conjunto recopilado mediante el experto/controlador de referencia, con **50.514 imágenes**.
-3. **Dataset propio con recuperación:** el dataset propio base ampliado con **94 ejemplos de recuperación sin visión de línea**, con un total de **50.608 imágenes**.
+1. **Dataset proporcionado:** conjunto facilitado para el ejercicio, con **50.000 muestras etiquetadas**.
+2. **Dataset propio base:** conjunto recopilado mediante el experto/controlador de referencia, con **50.513 muestras etiquetadas**.
+3. **Dataset propio con recuperación:** el dataset propio base ampliado con **94 ejemplos de recuperación sin visión de línea**, con un total de **50.607 muestras etiquetadas**.
 
 Los tres experimentos se analizan a partir de las gráficas entregadas. El código de entrenamiento utilizado corresponde a `train_e2e_v2.py`.
 
@@ -77,7 +77,7 @@ Esta distribución indica que el conjunto incluye movimiento recto y giros a amb
 
 ### 3.2. Dataset propio obtenido mediante el experto
 
-Este conjunto se ha generado con un experto propio que conduce el coche mediante procesamiento de imagen con OpenCV y un controlador PD. Durante la conducción se guardan las imágenes de la cámara junto con las órdenes de velocidad lineal y angular (`v`, `w`) enviadas al coche; esos pares forman las muestras supervisadas para el aprendizaje. El dataset propio contiene **50.514 imágenes** recogidas en los tres circuitos de entrenamiento, recorriendo cada circuito en ambos sentidos. No incluye el circuito simple, que se reserva para evaluar la solución neuronal.
+Este conjunto se ha generado con un experto propio que conduce el coche mediante procesamiento de imagen con OpenCV y un controlador PD. Durante la conducción se guardan las imágenes de la cámara junto con las órdenes de velocidad lineal y angular (`v`, `w`) enviadas al coche; esos pares forman las muestras supervisadas para el aprendizaje. El dataset propio contiene **50.513 pares imagen-etiqueta** recogidos en los tres circuitos de entrenamiento, recorriendo cada circuito en ambos sentidos. No incluye el circuito simple, que se reserva para evaluar la solución neuronal.
 
 En este experimento, el experto busca que el coche avance a **mayor velocidad** que en el comportamiento representado por el dataset proporcionado. Por tanto, las etiquetas no solo proceden de otro controlador: también describen un objetivo de conducción más rápido. Como el enfoque End-to-End imita las órdenes del experto, la red debe aprender a reproducir ese régimen de velocidad, no necesariamente el del dataset proporcionado.
 
@@ -99,9 +99,9 @@ Estas diferencias son relevantes: el experto propio genera etiquetas en escalas 
 
 ### 3.3. Dataset propio ampliado con recuperación sin visión de línea
 
-Se ha realizado un tercer entrenamiento utilizando el mismo dataset propio de 50.514 imágenes, al que se han añadido **94 ejemplos de recuperación sin visión de línea**. El nuevo conjunto contiene **50.608 imágenes originales**. Estos ejemplos incorporan situaciones en las que el robot ha perdido la referencia visual de la línea y debe aprender el comportamiento de recuperación registrado por el experto.
+Se ha realizado un tercer entrenamiento utilizando el mismo dataset propio de 50.513 muestras, al que se han añadido **94 ejemplos de recuperación sin visión de línea**. El nuevo conjunto contiene **50.607 pares imagen-etiqueta**. Estos ejemplos incorporan situaciones en las que el coche ha perdido la referencia visual de la línea y debe aprender el comportamiento de recuperación registrado por el experto.
 
-La ampliación representa aproximadamente el **0,186 %** del total del nuevo dataset (94 de 50.608 imágenes). Aunque el porcentaje es pequeño, puede ser relevante porque introduce una situación de control específica que podría estar ausente o infrarrepresentada en los datos ordinarios. Su utilidad depende de la calidad y diversidad de esos ejemplos, de sus etiquetas y de cuántos queden en el subconjunto de entrenamiento después de la división.
+La ampliación representa aproximadamente el **0,186 %** del total del nuevo dataset (94 de 50.607 muestras). Aunque el porcentaje es pequeño, puede ser relevante porque introduce una situación de control específica que podría estar ausente o infrarrepresentada en los datos ordinarios. Su utilidad depende de la calidad y diversidad de esos ejemplos, de sus etiquetas y de cuántos queden en el subconjunto de entrenamiento después de la división.
 
 **Distribución de etiquetas:**
 
@@ -117,7 +117,7 @@ La gráfica permite inspeccionar visualmente las imágenes y sus órdenes de vel
 
 | Aspecto | Dataset proporcionado | Dataset propio base | Dataset propio + recuperación |
 |---|---:|---:|---:|
-| Imágenes originales | 50.001 | 50.514 | 50.608 |
+| Muestras etiquetadas | 50.000 | 50.513 | 50.607 |
 | Incremento frente al propio base | — | — | +94 |
 | Velocidad lineal (lectura visual) | Concentrada aprox. entre 4 y 7 | Rango aprox. 0–30 | Rango aprox. 0–30 |
 | Velocidad angular (lectura visual) | Aprox. entre -2 y 2 | Aprox. entre -7,5 y 7,5 | Aprox. entre -7,5 y 7,5 |
@@ -195,7 +195,7 @@ La división se realiza mediante `train_test_split`, utilizando estratificación
 
 El conjunto de prueba se reserva antes del entrenamiento. La validación se utiliza para calcular la pérdida y seleccionar los pesos que obtienen el mejor resultado de validación.
 
-Los tamaños indicados son los máximos configurados: el código aplica `min()` en función del número de muestras disponible. Los totales originales declarados son 50.001, 50.514 y 50.608 imágenes. Sin los CSV ni los índices de partición no se puede afirmar cuántos ejemplos exactos quedan en entrenamiento, validación y prueba, ni en qué partición caen los 94 ejemplos nuevos.
+Los tamaños indicados son los máximos configurados: el código aplica `min()` en función del número de muestras disponible. Los CSV contienen 50.000, 50.513 y 50.607 filas de datos, respectivamente. Sin los índices de partición guardados no se puede afirmar cuántos ejemplos exactos quedan en entrenamiento, validación y prueba, ni en qué partición caen los 94 ejemplos nuevos.
 
 ### Precaución sobre la independencia de las muestras
 
@@ -246,9 +246,9 @@ El entrenamiento utiliza `WeightedRandomSampler` con reemplazo. De esta forma, l
 
 El muestreador no crea nuevas observaciones reales: modifica la frecuencia con la que se seleccionan las existentes.
 
-**Diferencia entre imágenes originales y muestras usadas por época:** los 50.608 elementos del dataset ampliado son imágenes originales antes de la división. El código divide primero los índices en entrenamiento, validación y prueba. Después, `MIRROR_AUGMENT=True` duplica virtualmente solo el subconjunto de entrenamiento: `DrivingDataset` devuelve una versión original y otra volteada horizontalmente, cambiando `w` a `-w` en la versión reflejada. Validación y prueba no se duplican mediante espejo. Además, `WeightedRandomSampler` muestrea con reemplazo y utiliza `num_samples=len(train_set)`, donde `train_set` ya tiene el doble de longitud cuando el espejo está activado.
+**Diferencia entre muestras originales y muestras usadas por época:** los 50.607 elementos del dataset ampliado son pares imagen-etiqueta antes de la división. El código divide primero los índices en entrenamiento, validación y prueba. Después, `MIRROR_AUGMENT=True` duplica virtualmente solo el subconjunto de entrenamiento: `DrivingDataset` devuelve una versión original y otra volteada horizontalmente, cambiando `w` a `-w` en la versión reflejada. Validación y prueba no se duplican mediante espejo. Además, `WeightedRandomSampler` muestrea con reemplazo y utiliza `num_samples=len(train_set)`, donde `train_set` ya tiene el doble de longitud cuando el espejo está activado.
 
-Por tanto, el dataset nuevo **no tiene 101.216 imágenes originales**. Tiene 50.608 imágenes originales. El espejo duplica virtualmente solo el conjunto de entrenamiento después de la partición; los 94 ejemplos de recuperación también se reflejarán si han quedado en entrenamiento. El muestreo ponderado modifica la frecuencia de selección, pero no añade nuevas imágenes físicas al dataset.
+Por tanto, el dataset nuevo **no tiene 101.214 imágenes originales**. Tiene 50.607 pares imagen-etiqueta. El espejo duplica virtualmente solo el conjunto de entrenamiento después de la partición; los 94 ejemplos de recuperación también se reflejarán si han quedado en entrenamiento. El muestreo ponderado modifica la frecuencia de selección, pero no añade nuevas imágenes físicas al dataset.
 
 ### 6.4. Aumento mediante espejo
 
@@ -610,7 +610,7 @@ La cuadrícula muestra 25 casos con mayor error angular. Permite revisar si los 
 
 | Criterio | Dataset proporcionado | Dataset propio base | Dataset propio + recuperación |
 |---|---:|---:|---:|
-| Imágenes originales | 50.001 | 50.514 | 50.608 |
+| Muestras etiquetadas | 50.000 | 50.513 | 50.607 |
 | Pérdida de entrenamiento final (aprox. visual) | 0,007 | 0,04 | 0,056 |
 | Pérdida de validación final (aprox. visual) | 0,014 | 0,095 | 0,108–0,11 |
 | MAE angular global final (aprox. visual) | 0,06 rad/s | 0,29–0,30 rad/s | 0,285–0,29 rad/s |
