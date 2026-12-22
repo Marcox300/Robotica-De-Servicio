@@ -1,4 +1,4 @@
-# Estudio de aprendizaje neuronal End-to-End para un robot siguelíneas
+# [Estudio de aprendizaje neuronal End-to-End para un robot siguelíneas](index.md)
 
 > **Proyecto:** control visual de un robot siguelíneas mediante aprendizaje supervisado  
 > **Framework:** PyTorch  
