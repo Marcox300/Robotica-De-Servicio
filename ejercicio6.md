@@ -9,7 +9,7 @@
 
 ## 1. Introducción
 
-El objetivo de este trabajo es estudiar el uso de una red neuronal convolucional para controlar un robot siguelíneas a partir de imágenes de una cámara. En lugar de detectar explícitamente la línea mediante un algoritmo clásico de visión artificial y calcular después una orden de control, se utiliza un enfoque **End-to-End**: la red recibe una imagen y estima directamente dos magnitudes de movimiento.
+El objetivo de este trabajo es controlar un coche de Fórmula 1 simulado, equipado con una cámara frontal, para que siga la línea roja situada en el centro de la pista. En lugar de detectar explícitamente la línea con OpenCV y calcular el control mediante un PID, se utiliza **Behavior Cloning**, una forma de **Imitation Learning**: se recopilan imágenes y órdenes de movimiento de un experto, y se entrena una red neuronal para imitar esas órdenes directamente. En cada iteración, la imagen de cámara se procesa y se entrega a la red, que estima las dos magnitudes de movimiento del coche.
 
 - `v`: velocidad lineal, asociada al avance del robot.
 - `w`: velocidad angular, asociada al giro del robot.
@@ -77,7 +77,9 @@ Esta distribución indica que el conjunto incluye movimiento recto y giros a amb
 
 ### 3.2. Dataset propio obtenido mediante el experto
 
-Este conjunto se ha generado a partir del experto o controlador de referencia utilizado para conducir el robot siguelíneas. En este experimento, el experto busca que el robot avance a **mayor velocidad** que en el comportamiento representado por el dataset proporcionado. Por tanto, las etiquetas no solo proceden de otro controlador: también describen un objetivo de conducción más rápido. Como el enfoque End-to-End imita las órdenes del experto, la red debe aprender a reproducir ese régimen de velocidad, no necesariamente el del dataset proporcionado.
+Este conjunto se ha generado con un experto propio que conduce el coche mediante procesamiento de imagen con OpenCV y un controlador PD. Durante la conducción se guardan las imágenes de la cámara junto con las órdenes de velocidad lineal y angular (`v`, `w`) enviadas al coche; esos pares forman las muestras supervisadas para el aprendizaje. El dataset propio contiene **50.514 imágenes** recogidas en los tres circuitos de entrenamiento, recorriendo cada circuito en ambos sentidos. No incluye el circuito simple, que se reserva para evaluar la solución neuronal.
+
+En este experimento, el experto busca que el coche avance a **mayor velocidad** que en el comportamiento representado por el dataset proporcionado. Por tanto, las etiquetas no solo proceden de otro controlador: también describen un objetivo de conducción más rápido. Como el enfoque End-to-End imita las órdenes del experto, la red debe aprender a reproducir ese régimen de velocidad, no necesariamente el del dataset proporcionado.
 
 En las gráficas se aprecia una distribución distinta a la del dataset proporcionado:
 
@@ -292,7 +294,7 @@ Como mejora, se recomienda definir los intervalos a partir de percentiles o de l
 
 Se utiliza una **Red Neuronal Convolucional (CNN, Convolutional Neural Network)** basada en la arquitectura **PilotNet**, adaptada para resolver un problema de **regresión supervisada End-to-End** aplicado al control de un robot siguelíneas.
 
-La CNN recibe como entrada imágenes RGB capturadas por la cámara y aprende automáticamente a extraer características visuales relevantes, como la posición, orientación y curvatura de la línea.
+La CNN recibe imágenes BGR capturadas por la cámara y aprende automáticamente a extraer características visuales relevantes, como la posición, orientación y curvatura de la línea. Se conserva el orden BGR utilizado por OpenCV tanto durante el entrenamiento como en la aplicación.
 
 A diferencia de un problema de clasificación, la red no predice categorías, sino dos valores numéricos continuos:
 
@@ -706,13 +708,19 @@ La exportación utiliza:
 
 El código también intenta comparar las salidas de ONNX Runtime y PyTorch sobre algunas imágenes de prueba. Esta comprobación sirve para verificar que la exportación conserva aproximadamente el comportamiento del modelo original.
 
-Es fundamental mantener el mismo preprocesamiento en el sistema de ejecución: orden BGR, recorte, resolución y escala de píxeles.
+Es fundamental mantener el mismo preprocesamiento en el sistema de ejecución: orden BGR, recorte, resolución y escala de píxeles. La aplicación carga el modelo de recuperación exportado como `model_recuperacion.onnx`.
+
+### 17.1. Bucle de control e inferencia
+
+La aplicación robótica ejecuta un bucle continuo. En cada iteración obtiene la imagen frontal de la cámara, recorta la zona superior configurada durante el entrenamiento, redimensiona la imagen a `200 × 66` y la prepara como tensor BGR con forma `(1, 3, 66, 200)`. A continuación, llama a la sesión de ONNX Runtime para obtener las predicciones de velocidad lineal (`v`) y angular (`w`).
+
+Las predicciones se limitan a los rangos configurados en la aplicación (`-10 ≤ v ≤ 40` y `-40 ≤ w ≤ 40`) y se envían a los actuadores mediante `HAL.setV(v)` y `HAL.setW(w)`. La iteración termina con `Frequency.tick()`, que mantiene el ritmo del bucle. Así, la red realiza el control de forma reactiva a partir de cada imagen; no se calcula un error visual explícito ni se aplica un PID a la salida neuronal.
 
 ---
 
 ## 18. Conclusiones
 
-El entrenamiento End-to-End permite controlar el robot siguelíneas directamente a partir de las imágenes de cámara. En las pruebas prácticas repetidas, la versión entrenada con el dataset propio completa el primer circuito en torno a **20 segundos** y alcanza una velocidad elevada, aunque presenta cierta oscilación durante el seguimiento. El dataset se recopiló exclusivamente en los otros circuitos, así que este recorrido no estaba representado en las muestras de entrenamiento. El resultado indica que el modelo puede responder ante un circuito no incluido en los datos, manteniendo un tiempo parecido entre las pruebas realizadas.
+El entrenamiento End-to-End permite controlar el coche directamente a partir de las imágenes de cámara. En las pruebas prácticas repetidas, la versión entrenada con el dataset propio completa el circuito simple de evaluación en torno a **20 segundos** y alcanza una velocidad elevada, aunque presenta cierta oscilación durante el seguimiento. El dataset se recopiló exclusivamente en los otros circuitos, así que el circuito simple no estaba representado en las muestras de entrenamiento. El resultado indica que el modelo puede responder ante un circuito no incluido en los datos, manteniendo un tiempo parecido entre las pruebas realizadas.
 
 La ampliación del dataset con ejemplos de recuperación no resuelve de forma fiable la pérdida de línea. El modelo tiende a seguir avanzando y solo en algunos casos realiza, como el experto, un giro hacia la izquierda para buscar la línea. La recuperación funciona mejor cuando la trayectoria ofrece una referencia previa o continuidad de movimiento: por ejemplo, en la curva grande al final del último circuito y en la curva doble que se muestra en el segundo vídeo de «Pruebas en circuitos». En esas situaciones el contexto visual de la línea y la inercia del movimiento parecen ayudar a orientar el giro. En otras pérdidas, el modelo no inicia la maniobra adecuada. Por tanto, los resultados prácticos coinciden con la falta de una mejora clara en las métricas globales: los ejemplos añadidos aportan una recuperación ocasional, pero todavía no un comportamiento consistente.
 
@@ -733,7 +741,7 @@ En este vídeo se muestra el comportamiento del modelo entrenado con el dataset 
 
 **Modelo entrenado con el dataset propio**
 
-En las pruebas repetidas, la versión entrenada con datos propios completa este circuito en torno a 20 segundos. El dataset se recopiló exclusivamente en los otros circuitos, por lo que este recorrido no aparece en los datos de entrenamiento. El robot va rápido, aunque se observa cierta oscilación durante el seguimiento.
+En las pruebas repetidas, la versión entrenada con datos propios completa el circuito simple de evaluación en torno a 20 segundos. El dataset se recopiló exclusivamente en los otros circuitos, por lo que este recorrido no aparece en los datos de entrenamiento. El coche va rápido, aunque se observa cierta oscilación durante el seguimiento.
 
 <video width="640" height="360" controls>
   <source src="video/modelo_propio.mp4" type="video/mp4">
