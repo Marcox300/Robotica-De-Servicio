@@ -11,4 +11,4 @@ Bienvenido a los ejercicios de Robótica de Servicios
 
 - [Ejercicio 5](ejercicio5.md)
 
-- [Ejercicio 5](ejercicio6.md)
+- [Ejercicio 6](ejercicio6.md)
